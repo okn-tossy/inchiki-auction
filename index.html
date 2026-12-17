@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1109">
+<title>インチキオークション</title>
+<style>
+:root{--gold:#e8c15a;--gold2:#b8862b;--bg:#1a1109;--panel:#2a1c10;--panel2:#3a2815;--ink:#f6ecd5;--mute:#b9a98a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:radial-gradient(ellipse at top,#3b2512,#150d07 70%) fixed;color:var(--ink);font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;min-height:100%}
+#app{max-width:760px;margin:0 auto;padding:10px 10px 40px}
+h1,h2,h3{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;margin:.3em 0}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{background:linear-gradient(#f0cf75,#b8862b);color:#2a1604;border:0;border-radius:10px;padding:10px 16px;font-weight:700;box-shadow:0 2px 0 #6b4a12,0 4px 10px #0008}
+.btn:active{transform:translateY(1px)}
+.btn.sub{background:linear-gradient(#5a4128,#3a2815);color:var(--ink);box-shadow:0 2px 0 #1c1208}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.btn.big{font-size:1.1em;padding:14px 18px;width:100%}
+input{font:inherit;background:#150d07;color:var(--ink);border:1px solid var(--gold2);border-radius:8px;padding:10px;width:100%}
+.box{background:var(--panel);border:1px solid #5b4020;border-radius:14px;padding:12px;margin:10px 0}
+.title{text-align:center;margin:18px 0 8px}
+.title .logo{font-size:2.2em;font-weight:900;letter-spacing:.05em;color:var(--gold);text-shadow:0 2px 0 #6b4a12,0 0 18px #e8c15a55;font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.col{display:flex;flex-direction:column;gap:8px}
+.mute{color:var(--mute);font-size:.85em}
+/* header */
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.track{display:flex;align-items:center;gap:3px;background:#0005;border-radius:20px;padding:4px 8px}
+.track i{color:#888;font-style:normal;font-size:.7em}
+.rt{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;background:#9aa;color:#233;opacity:.55}
+.rt.gold{background:#e8c15a;color:#4a3000}
+.rt.cur{opacity:1;outline:3px solid #fff;transform:scale(1.15)}
+.rt.done{opacity:.3}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0}
+.pl{background:var(--panel);border:1px solid #4a3319;border-radius:10px;padding:6px 8px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:.9em}
+.pl.me{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.pl .coins{margin-left:auto;font-weight:800;color:var(--gold)}
+.pl em{font-style:normal;font-size:.72em;background:#6b4a12;border-radius:6px;padding:1px 5px}
+.pl em.act{background:#2f66c8}
+.pl em.off{background:#a33}
+.dot{display:inline-flex;width:18px;height:18px;border-radius:4px;border:2px solid #f6b800;font-size:.6em;align-items:center;justify-content:center;color:#000;font-weight:800}
+/* board */
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:linear-gradient(#c9803d,#8b4c1b);padding:10px;border-radius:14px;border:3px solid #5b3410;box-shadow:inset 0 0 40px #0006}
+.stage{display:flex;align-items:center;justify-content:center;font-size:3.2em;background:radial-gradient(#f6c27a55,transparent 70%);border-radius:10px;flex-direction:column;text-align:center}
+.stage small{font-size:.28em;color:#ffe8c0;font-weight:700}
+.slot{position:relative;border-radius:10px;cursor:pointer}
+.slot.empty{aspect-ratio:5/7;border:2px dashed #ffe8c088;display:flex;align-items:center;justify-content:center;text-align:center;color:#ffe8c0aa;font-size:.8em;font-weight:700}
+.slot.off{opacity:.35;cursor:default}
+.slot.sel .card,.slot.sel.empty{outline:4px solid #fff}
+.slot.tgt .card{outline:4px dashed #5ff}
+.slot.lm .card{box-shadow:0 0 0 3px #ff7a, 0 0 18px #ff7a}
+.slot.rev .card{box-shadow:0 0 0 3px #7cf}
+.slot.pick .card{outline:3px solid #7cf;animation:blink 1s infinite}
+@keyframes blink{50%{outline-color:transparent}}
+/* cards */
+.card{position:relative;aspect-ratio:5/7;border-radius:8px;overflow:hidden;background:#222;border:2px solid #fff;box-shadow:0 3px 8px #000a;width:100%}
+.card.neg{border-color:#000}
+.card .img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+.card.hasimg .fb{visibility:hidden}
+.fb{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.card.pos .fb{background:radial-gradient(circle at 50% 40%,#f3dc8a,#b17b25 80%)}
+.card.neg .fb{background:radial-gradient(circle at 50% 40%,#5d7f42,#1c2c14 85%)}
+.fb .emo{font-size:clamp(28px,9vw,54px);filter:drop-shadow(0 2px 2px #0006)}
+.fb .nm{position:absolute;bottom:6%;left:4%;right:4%;background:#fff;color:#111;border-radius:6px;text-align:center;font-weight:800;font-size:clamp(9px,2.6vw,14px);padding:2px 0}
+.fb .medal{position:absolute;top:4px;left:4px;min-width:28px;height:28px;border-radius:14px;padding:0 5px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:.85em;background:linear-gradient(#ffd75e,#c4891a);color:#5a3500;border:2px solid #fff8;line-height:1}
+.card.neg .medal{background:linear-gradient(#e8e8e8,#8a8a8a);color:#222;font-size:.65em;flex-direction:column}
+.card.back{background:#7d1912;border-color:#fff}
+.card.back .fb{background:repeating-radial-gradient(circle at 50% 50%,#a82a1e 0 6px,#7d1912 6px 14px)}
+.card.back .fb::after{content:"";position:absolute;inset:8%;border:2px solid #ff9a8a55;border-radius:6px}
+.card.mini{width:100%}
+/* chips */
+.chip{position:relative;width:44px;aspect-ratio:3/4;background:var(--c);border:3px solid #f6b800;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 2px 6px #000a;cursor:pointer;flex:none}
+.chip .k{position:absolute;right:1px;bottom:0;font-size:11px;font-style:normal;font-weight:900;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.chip.sel{outline:4px solid #fff;z-index:3}
+.slot .chip{position:absolute;top:3px;right:3px;width:38%;z-index:4;font-size:clamp(16px,5vw,30px)}
+/* tray */
+.tray{display:flex;gap:8px;flex-wrap:wrap;min-height:60px;align-items:center;background:#0004;border-radius:10px;padding:8px;margin-top:8px}
+.tray .tc{width:62px;cursor:pointer}
+.tray .tc.sel .card{outline:4px solid #fff}
+.tray .chip.sel{outline:4px solid #fff}
+.panel .msg{font-size:1.02em;line-height:1.6}
+.panel .role{display:inline-block;background:#6b4a12;border-radius:8px;padding:1px 8px;font-size:.8em;margin-right:6px}
+.log{font-size:.82em;color:var(--mute);max-height:130px;overflow:auto;line-height:1.6}
+.log div:last-child{color:var(--ink)}
+.modal{position:fixed;inset:0;background:#000b;z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--panel);border:2px solid var(--gold2);border-radius:18px 18px 0 0;width:100%;max-width:760px;max-height:88vh;overflow:auto;padding:14px 14px 28px}
+.modal.center{align-items:center}.modal.center .sheet{border-radius:18px;max-width:560px;margin:10px}
+.res{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff1}
+.res .mc{width:44px;flex:none}
+.res .tt{margin-left:auto;font-weight:900;font-size:1.2em}
+.pos-t{color:#8fe08f}.neg-t{color:#ff8a8a}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000d;border:1px solid var(--gold);padding:10px 16px;border-radius:20px;z-index:99;max-width:90vw}
+.code{font-size:2.2em;letter-spacing:.2em;font-weight:900;color:var(--gold);text-align:center}
+.rules p,.rules li{line-height:1.7;font-size:.93em}
+.chipsel{display:flex;gap:6px;flex-wrap:wrap}
+.rank{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #fff1;font-size:1.1em}
+.rank b{font-size:1.4em;width:36px;text-align:center}
+.seatsw{display:flex;gap:6px;flex-wrap:wrap}
+.seatsw button{flex:1}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+//==ENGINE START
+/* ===================== ルールエンジン（純粋ロジック） ===================== */
+const CARD_DEFS={
+  phantom:{name:'幻の名画',v:3,emoji:'🖼️'},
+  marble:{name:'大理石の彫像',v:2,emoji:'🏛️'},
+  cameo:{name:'瑪瑙のカメオ',v:1,emoji:'💎'},
+  fake:{name:'贋作の茶器',v:-1,emoji:'🍵'},
+  buddha:{name:'盗品の仏像',v:-2,emoji:'☸️'}
+};
+const COLOR_HEX={red:'#d93636',blue:'#2f66c8',yellow:'#f2cc0c',green:'#4a9a2c'};
+const COLOR_JA={red:'赤',blue:'青',yellow:'黄',green:'緑'};
+const roundGold=r=>r===3||r===5;
+function roundCardIds(r){const b=['phantom','marble','cameo','fake'];return roundGold(r)?b.concat(['buddha']):b;}
+function roundSlots(r){return roundGold(r)?[0,1,2,3,4]:[1,2,3,4];}
+function turnsPerRound(S){return S.two?S.n*2:S.n;}
+function pushLog(S,t){S.log.push(t);if(S.log.length>60)S.log.shift();}
+function chipName(S,c){return S.names[c.owner]+'の'+COLOR_JA[c.color]+'チップ'+(c.kind==='main'?'(メイン)':c.kind==='sub'?'(サブ)':'');}
+
+function newGame(names){
+  const n=names.length,two=n===2;
+  const S={n,two,names:names.slice(),coins:names.map(()=>two?50:10),chips:[],round:1,turn:0,
+    startSeat:Math.floor(Math.random()*n),phase:'setup',slotCard:[null,null,null,null,null],chipSlot:{},
+    revealed:[],step:null,queue:[],bet:null,lastMove:null,result:null,acks:[],endAfter:false,log:[]};
+  const order=['red','blue','yellow','green'];
+  const add=(owner,kind,color)=>{const id='c'+S.chips.length;S.chips.push({id,owner,kind,color});S.chipSlot[id]=null;};
+  names.forEach((_,i)=>{
+    if(two){add(i,'main',i===0?'red':'blue');add(i,'sub',i===0?'yellow':'green');}
+    else add(i,'single',order[i]);
+  });
+  S.active=S.startSeat;
+  pushLog(S,'ゲーム開始！ 最初の手番は '+S.names[S.active]+' です。ラウンド1');
+  return S;
+}
+
+function startMove(S){
+  S.phase='move';S.revealed=[];S.bet=null;S.lastMove=null;S.queue=[];
+  if(S.two){S.step={kind:'p2choice',seat:(S.active+1)%2};}
+  else{for(let k=1;k<S.n;k++)S.queue.push((S.active+k)%S.n);nextStep(S);}
+}
+function nextStep(S){
+  while(S.queue.length){
+    const seat=S.queue.shift();
+    const first=seat===(S.active+1)%S.n;
+    const cost=first?0:S.round;
+    if(!first&&S.coins[seat]<cost){pushLog(S,S.names[seat]+'はコイン不足のため見送り');continue;}
+    S.step={kind:first?'next':'other',seat,cost};return;
+  }
+  doScore(S);
+}
+function doScore(S){
+  const r=S.round;
+  const rows=S.names.map((_,seat)=>({seat,items:[],total:0}));
+  for(const c of S.chips){
+    const slot=S.chipSlot[c.id],card=S.slotCard[slot],v=CARD_DEFS[card].v;
+    const raw=v*r,pts=(c.kind==='sub'&&v>0)?0:raw;
+    rows[c.owner].items.push({chip:c.id,color:c.color,kind:c.kind,slot,card,v,pts,ignored:pts!==raw});
+    rows[c.owner].total+=pts;
+  }
+  rows.forEach(w=>{S.coins[w.seat]+=w.total;});
+  let bet=null;
+  if(S.bet){
+    const b=S.bet.seat,o=(b+1)%2,amt=S.bet.amount;
+    let winner=null;
+    if(rows[b].total>rows[o].total)winner=b;else if(rows[o].total>rows[b].total)winner=o;
+    if(winner!==null){const loser=(winner+1)%2;S.coins[winner]+=amt;S.coins[loser]-=amt;}
+    bet={bettor:b,amount:amt,winner};
+  }
+  S.result={rows,bet,round:r};
+  S.phase='scored';S.step=null;S.queue=[];S.acks=[];
+  S.endAfter=S.coins.some(x=>x<0);
+  pushLog(S,'精算：'+rows.map(w=>S.names[w.seat]+' '+(w.total>=0?'+':'')+w.total).join(' / ')+(bet?(bet.winner===null?'（ベットは引き分け）':'（ベット'+bet.amount+'は'+S.names[bet.winner]+'の勝ち）'):''));
+}
+function advanceTurn(S){
+  if(S.endAfter){S.phase='over';pushLog(S,'コインがマイナスになったためゲーム終了！');return;}
+  S.turn++;
+  if(S.turn>=turnsPerRound(S)){
+    S.turn=0;S.round++;
+    if(S.round>5){S.phase='over';pushLog(S,'全ラウンド終了！');return;}
+    pushLog(S,'ラウンド'+S.round+'開始'+(roundGold(S.round)?'（5枚）':''));
+  }
+  S.active=(S.startSeat+S.turn)%S.n;
+  S.phase='setup';S.slotCard=[null,null,null,null,null];
+  S.chips.forEach(c=>S.chipSlot[c.id]=null);
+  S.revealed=[];S.bet=null;S.result=null;S.lastMove=null;S.step=null;S.acks=[];
+}
+
+function apply(S,seat,a){
+  const err=m=>({ok:false,err:m});
+  if(!a||!a.type)return err('不正な操作');
+  const st=S.step;
+  switch(a.type){
+  case 'setup':{
+    if(S.phase!=='setup'||seat!==S.active)return err('今は配置できません');
+    const slots=roundSlots(S.round),ids=roundCardIds(S.round);
+    if(!Array.isArray(a.cards)||a.cards.length!==5)return err('カード配置が不正です');
+    const used=[];
+    for(let i=0;i<5;i++){
+      if(slots.includes(i)){if(!ids.includes(a.cards[i]))return err('カード配置が不正です');used.push(a.cards[i]);}
+      else if(a.cards[i]!=null)return err('カード配置が不正です');
+    }
+    if(new Set(used).size!==ids.length)return err('カード配置が不正です');
+    const seen=new Set(),cs={};
+    for(const c of S.chips){
+      const s=a.chips&&a.chips[c.id];
+      if(!slots.includes(s)||seen.has(s))return err('チップ配置が不正です');
+      seen.add(s);cs[c.id]=s;
+    }
+    S.slotCard=a.cards.slice();S.chipSlot=cs;
+    pushLog(S,S.names[seat]+'がカードと落札チップを配置しました');
+    startMove(S);return{ok:true};
+  }
+  case 'move':{
+    if(S.phase!=='move'||!st||st.seat!==seat)return err('あなたの番ではありません');
+    if(!['next','other','p2move'].includes(st.kind))return err('先に選択してください');
+    const chip=S.chips.find(c=>c.id===a.chip);
+    if(!chip)return err('チップが不正です');
+    const from=S.chipSlot[chip.id],to=a.to;
+    if(!roundSlots(S.round).includes(to)||to===from)return err('移動先が不正です');
+    if(st.kind==='other'){if(S.coins[seat]<st.cost)return err('コインが足りません');S.coins[seat]-=st.cost;}
+    const occ=S.chips.find(c=>c.id!==chip.id&&S.chipSlot[c.id]===to);
+    S.chipSlot[chip.id]=to;if(occ)S.chipSlot[occ.id]=from;
+    S.lastMove={chip:chip.id,from,to,swap:occ?occ.id:null};
+    pushLog(S,S.names[seat]+'が'+chipName(S,chip)+'を移動'+(occ?'（'+chipName(S,occ)+'と入れ替え）':'')+(st.kind==='other'?'［'+st.cost+'コイン支払い］':''));
+    if(st.kind==='p2move'){st.left--;if(st.left<=0)doScore(S);}
+    else nextStep(S);
+    return{ok:true};
+  }
+  case 'pass':{
+    if(S.phase!=='move'||!st||st.seat!==seat)return err('あなたの番ではありません');
+    if(st.kind==='p2move'){pushLog(S,S.names[seat]+'は移動を終了');doScore(S);}
+    else if(st.kind==='next'||st.kind==='other'){pushLog(S,S.names[seat]+'は移動しない');nextStep(S);}
+    else return err('先に選択してください');
+    return{ok:true};
+  }
+  case 'open':case 'challenge':case 'skip':{
+    if(S.phase!=='move'||!st||st.seat!==seat||st.kind!=='p2choice')return err('今は選べません');
+    if(a.type==='open'){
+      if(!roundSlots(S.round).includes(a.slot)||S.revealed.includes(a.slot))return err('そのカードは開けません');
+      S.revealed.push(a.slot);
+      pushLog(S,S.names[seat]+'がオープン：'+CARD_DEFS[S.slotCard[a.slot]].name+'（'+CARD_DEFS[S.slotCard[a.slot]].v+'）');
+    }else if(a.type==='challenge'){
+      const amt=a.amount;
+      if(!Number.isInteger(amt)||amt<1||amt>S.round||amt>S.coins[seat])return err('ベット額が不正です');
+      S.bet={seat,amount:amt};
+      pushLog(S,S.names[seat]+'がチャレンジ！ '+amt+'コインをベット');
+    }else pushLog(S,S.names[seat]+'はオープン/チャレンジせず');
+    S.step={kind:'p2move',seat,left:2};
+    return{ok:true};
+  }
+  case 'ack':{
+    if(S.phase!=='scored')return err('不要な操作');
+    if(!S.acks.includes(seat))S.acks.push(seat);
+    if(S.acks.length>=S.n)advanceTurn(S);
+    return{ok:true};
+  }
+  }
+  return err('不明な操作');
+}
+
+function viewFor(S,seat){
+  const slots=roundSlots(S.round);
+  const reveal=S.phase==='scored'||S.phase==='over';
+  const filled=S.phase!=='setup';
+  const v={n:S.n,two:S.two,round:S.round,turn:S.turn,tpr:turnsPerRound(S),active:S.active,phase:S.phase,seat,
+    names:S.names,coins:S.coins,chips:S.chips,chipSlot:filled?S.chipSlot:{},
+    slotsUsed:[0,1,2,3,4].map(i=>slots.includes(i)),
+    cards:[0,1,2,3,4].map(i=>filled&&S.slotCard[i]?((reveal||seat===S.active||S.revealed.includes(i))?S.slotCard[i]:'?'):null),
+    revealed:S.revealed.slice(),step:S.step?Object.assign({},S.step):null,bet:S.bet,lastMove:S.lastMove,
+    result:S.result,acks:S.acks.slice(),log:S.log.slice(-14),endAfter:S.endAfter,
+    roundCards:(S.phase==='setup'&&seat===S.active)?roundCardIds(S.round):null,startSeat:S.startSeat};
+  if(S.phase==='over'){
+    const order=S.names.map((_,i)=>i).sort((a,b)=>S.coins[b]-S.coins[a]);
+    let rk=0,prev=null;
+    v.ranking=order.map((i,idx)=>{if(S.coins[i]!==prev){rk=idx+1;prev=S.coins[i];}return{seat:i,rank:rk};});
+  }
+  return v;
+}
+//==ENGINE END
+
+/* ===================== 状態・通信 ===================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ui={screen:'title',view:null,draft:null,draftKey:'',mv:{chip:null,to:null},openMode:false,modal:null,viewSeat:0,lobby:null,err:'',busy:false};
+const G={role:null,S:null,lobby:[],started:false,peer:null,conn:null,code:'',token:''};
+const PREFIX='inchiki-auction-';
+const PEER_CFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}};
+const imgState={};
+let toastTimer=null;
+
+function toast(m){
+  const old=$('.toast');if(old)old.remove();
+  const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>d.remove(),2600);
+}
+function getName(){const el=$('#nameIn');const n=(el?el.value:'').trim()||localStorage.getItem('ia_name')||'プレイヤー';localStorage.setItem('ia_name',n);return n.slice(0,10);}
+function getToken(){let t=localStorage.getItem('ia_token');if(!t){t=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('ia_token',t);}return t;}
+function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;}
+
+function mkView(seat){
+  const v=viewFor(G.S,seat);
+  v.online=G.lobby.map(p=>!!(p.isHost||p.test||(p.conn&&p.conn.open)));
+  return v;
+}
+function broadcast(){
+  if(G.role==='host'||G.role==='test'){
+    if(G.role==='host')G.lobby.forEach((p,i)=>{if(p.conn&&p.conn.open)p.conn.send({t:'state',seat:i,view:mkView(i)});});
+    const seat=G.role==='test'?ui.viewSeat:0;
+    ui.view=mkView(seat);ui.screen='game';
+  }
+  render();
+}
+function lobbyMsg(){return{t:'lobby',code:G.code,players:G.lobby.map(p=>p.name),started:G.started};}
+function broadcastLobby(){
+  const m=lobbyMsg();
+  G.lobby.forEach(p=>{if(p.conn&&p.conn.open)p.conn.send(m);});
+  ui.lobby=m;render();
+}
+function hostDispatch(seat,a){
+  if(a.type==='restart'){
+    if(seat!==0||G.S.phase!=='over')return;
+    G.S=newGame(G.lobby.map(p=>p.name));ui.draft=null;broadcast();return;
+  }
+  const r=apply(G.S,seat,a);
+  if(!r.ok){
+    if(G.role==='host'&&seat>0){const c=G.lobby[seat].conn;if(c&&c.open)c.send({t:'err',m:r.err});}
+    else toast(r.err);
+    return;
+  }
+  broadcast();
+}
+function act(a){
+  if(G.role==='guest'){if(G.conn&&G.conn.open)G.conn.send({t:'act',a});else toast('接続が切れています');return;}
+  const seat=G.role==='test'?ui.viewSeat:0;
+  if(a.type==='ack'&&G.role==='test'){for(let i=0;i<G.S.n;i++)apply(G.S,i,a);broadcast();return;}
+  hostDispatch(seat,a);
+}
+
+/* ホスト作成 */
+function hostCreate(retry=0){
+  const name=getName();G.token=getToken();G.role='host';G.started=false;G.S=null;
+  G.code=genCode();ui.busy=true;ui.err='';render();
+  if(G.peer){try{G.peer.destroy();}catch(e){}}
+  const peer=new Peer(PREFIX+G.code,PEER_CFG);G.peer=peer;
+  peer.on('open',()=>{
+    G.lobby=[{name,token:G.token,isHost:true,conn:null}];
+    ui.busy=false;ui.screen='lobby';ui.lobby=lobbyMsg();render();
+  });
+  peer.on('connection',c=>{
+    c.on('data',m=>onGuestMsg(c,m));
+    c.on('close',()=>onGuestClose(c));
+    c.on('error',()=>onGuestClose(c));
+  });
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'&&retry<5){hostCreate(retry+1);return;}
+    ui.busy=false;ui.err='接続サーバーに接続できませんでした（'+e.type+'）';ui.screen='title';render();
+  });
+}
+function onGuestMsg(c,m){
+  if(m.t==='join'){
+    if(G.started){
+      const p=G.lobby.find(x=>x.token===m.token&&!x.isHost);
+      if(!p){c.send({t:'err',m:'ゲームは既に開始されています'});return;}
+      p.conn=c;c.__p=p;
+      c.send(lobbyMsg());broadcast();return;
+    }
+    let p=G.lobby.find(x=>x.token===m.token&&!x.isHost);
+    if(p){p.conn=c;p.name=m.name||p.name;}
+    else{
+      if(G.lobby.length>=4){c.send({t:'err',m:'満員です（最大4人）'});return;}
+      p={name:(m.name||'ゲスト').slice(0,10),token:m.token,conn:c};G.lobby.push(p);
+    }
+    c.__p=p;broadcastLobby();
+  }else if(m.t==='act'){
+    const seat=G.lobby.indexOf(c.__p);if(seat>0&&G.started)hostDispatch(seat,m.a);
+  }
+}
+function onGuestClose(c){
+  const p=c.__p;if(!p||p.conn!==c)return;
+  if(!G.started){G.lobby=G.lobby.filter(x=>x!==p);broadcastLobby();}
+  else{p.conn=null;broadcast();}
+}
+function hostStart(){
+  if(G.lobby.length<2){toast('2人以上で開始できます');return;}
+  G.S=newGame(G.lobby.map(p=>p.name));G.started=true;ui.draft=null;
+  G.lobby.forEach(p=>{if(p.conn&&p.conn.open)p.conn.send(lobbyMsg());});
+  broadcast();
+}
+function testStart(){
+  const n=parseInt($('#testN').value)||3;
+  G.role='test';G.started=true;G.lobby=[];
+  for(let i=0;i<n;i++)G.lobby.push({name:'P'+(i+1),test:true});
+  G.S=newGame(G.lobby.map(p=>p.name));ui.viewSeat=G.S.active;ui.draft=null;broadcast();
+}
+
+/* ゲスト参加 */
+function guestJoin(code){
+  code=(code||'').trim().toUpperCase();
+  if(!code){ui.err='部屋コードを入力してください';render();return;}
+  const name=getName();G.token=getToken();G.role='guest';G.code=code;ui.busy=true;ui.err='';render();
+  if(G.peer){try{G.peer.destroy();}catch(e){}}
+  const peer=new Peer(PEER_CFG);G.peer=peer;
+  let done=false;
+  const fail=m=>{if(done)return;done=true;ui.busy=false;ui.err=m;ui.screen='title';render();};
+  const tm=setTimeout(()=>fail('部屋に接続できませんでした（コードの確認、またはネットワーク環境をご確認ください）'),15000);
+  peer.on('error',e=>{clearTimeout(tm);fail(e.type==='peer-unavailable'?'その部屋コードは見つかりません':'接続エラー：'+e.type);});
+  peer.on('open',()=>{
+    const c=peer.connect(PREFIX+code,{reliable:true});G.conn=c;
+    c.on('open',()=>{clearTimeout(tm);done=true;ui.busy=false;c.send({t:'join',name,token:G.token});ui.screen='lobby';ui.lobby={code,players:[name],started:false};render();});
+    c.on('data',onHostMsg);
+    c.on('close',()=>{ui.err='ホストとの接続が切れました';ui.screen='lost';render();});
+  });
+}
+function onHostMsg(m){
+  if(m.t==='lobby'){ui.lobby=m;if(!m.started){ui.screen='lobby';}render();}
+  else if(m.t==='state'){ui.view=m.view;ui.screen='game';render();}
+  else if(m.t==='err'){toast(m.m);if(m.m.includes('満員')||m.m.includes('既に開始')){ui.err=m.m;ui.screen='title';}render();}
+}
+
+/* ===================== 描画部品 ===================== */
+const IMG_KEYS=['phantom','marble','cameo','fake','buddha','back'];
+const IMG_EXT=['png','jpg','jpeg','webp','PNG','JPG','JPEG'];
+function preloadImages(){
+  IMG_KEYS.forEach(k=>{
+    let i=0;
+    const tryNext=()=>{
+      if(i>=IMG_EXT.length){imgState[k]='ng';render();return;}
+      const url=new URL('img/card_'+k+'.'+IMG_EXT[i++],document.baseURI).href;
+      const im=new Image();
+      im.onload=()=>{imgState[k]=url;render();};
+      im.onerror=tryNext;
+      im.src=url;
+    };
+    tryNext();
+  });
+}
+function imgOk(key){return typeof imgState[key]==='string'&&imgState[key]!=='ng';}
+function imgTag(key){
+  if(!imgOk(key))return'';
+  return `<img class="img" src="${imgState[key]}" alt="">`;
+}
+function imgStatusHTML(){
+  const ok=IMG_KEYS.filter(imgOk).length,ng=IMG_KEYS.filter(k=>imgState[k]==='ng');
+  if(ok===IMG_KEYS.length)return `<div class="mute">🖼️ カード画像：読み込みOK（${ok}/${IMG_KEYS.length}）</div>`;
+  if(ng.length)return `<div class="mute" style="color:#ffb86b">🖼️ カード画像が見つかりません：${ng.map(k=>'img/card_'+k+'.png').join('、')}<br>ファイル名・フォルダ位置（index.htmlと同じ階層のimg）をご確認ください</div>`;
+  return `<div class="mute">🖼️ カード画像を読み込み中…</div>`;
+}
+function cardHTML(id,cls=''){
+  if(id==null||id==='?'){
+    return `<div class="card back ${cls}${imgOk('back')?' hasimg':''}">${imgTag('back')}<div class="fb"></div></div>`;
+  }
+  const d=CARD_DEFS[id];const pos=d.v>0;
+  const medal=pos?'×'+d.v:'<span>マイナス</span><span>×'+(-d.v)+'</span>';
+  return `<div class="card ${pos?'pos':'neg'} ${cls}${imgOk(id)?' hasimg':''}">${imgTag(id)}<div class="fb"><div class="medal">${medal}</div><div class="emo">${d.emoji}</div><div class="nm">${d.name}</div></div></div>`;
+}
+function chipHTML(c,attrs='',cls=''){
+  const k=c.kind==='main'?'★':c.kind==='sub'?'副':'';
+  return `<div class="chip ${cls}" style="--c:${COLOR_HEX[c.color]}" data-a="chip" data-id="${c.id}" ${attrs}>🔨<i class="k">${k}</i></div>`;
+}
+function trackHTML(v){
+  return [1,2,3,4,5].map(r=>`<span class="rt${roundGold(r)?' gold':''}${r===v.round?' cur':''}${r<v.round?' done':''}">${r}</span>`).join('<i>▸</i>');
+}
+function roleOf(v,seat){
+  if(seat===v.active)return v.two?'手番プレイヤー':'手番プレイヤー';
+  if(v.two)return '相手プレイヤー';
+  return seat===(v.active+1)%v.n?'次手番プレイヤー':'その他プレイヤー';
+}
+function playersHTML(v){
+  return `<div class="players">`+v.names.map((nm,i)=>{
+    const dots=v.chips.filter(c=>c.owner===i).map(c=>`<span class="dot" style="background:${COLOR_HEX[c.color]}">${c.kind==='main'?'★':c.kind==='sub'?'副':''}</span>`).join('');
+    let tags='';
+    if(v.phase==='setup'&&i===v.active)tags+='<em class="act">配置中</em>';
+    else if(v.phase==='move'&&v.step&&v.step.seat===i)tags+='<em class="act">選択中</em>';
+    if(i===v.active)tags+='<em>手番</em>';
+    if(v.online&&!v.online[i])tags+='<em class="off">切断</em>';
+    return `<div class="pl${i===v.seat?' me':''}">${dots}<b>${esc(nm)}</b>${i===v.seat?'<span class="mute">(あなた)</span>':''}<span class="coins">🪙${v.coins[i]}</span>${tags}</div>`;
+  }).join('')+`</div>`;
+}
+
+/* board: slotInfo(i)->{card,chips:[chipObj],cls,attrs} */
+function boardHTML(v,get){
+  const cell=i=>{
+    if(!v.slotsUsed[i])return `<div class="slot empty off">${i===0?'3R/5R<br>ONLY':''}</div>`;
+    const s=get(i);
+    const inner=s.card===undefined?`ここに置く`:'';
+    if(s.card===undefined)return `<div class="slot empty ${s.cls||''}" data-a="slot" data-i="${i}">${inner}</div>`;
+    return `<div class="slot ${s.cls||''}" data-a="slot" data-i="${i}">${cardHTML(s.card)}${(s.chips||[]).map(c=>chipHTML(c,'',s.chipSel===c.id?'sel':'')).join('')}</div>`;
+  };
+  return `<div class="board"><div class="stage">🎩<small>${roundGold(v.round)?'ラウンド'+v.round+'：5枚':'ラウンド'+v.round+'：4枚'}</small></div>${cell(3)}${cell(4)}${cell(0)}${cell(1)}${cell(2)}</div>`;
+}
+function chipsAt(v,i){return v.chips.filter(c=>v.chipSlot[c.id]===i);}
+
+/* ===================== セットアップ（手番プレイヤーの配置） ===================== */
+function ensureDraft(v){
+  const key=v.round+'-'+v.turn+'-'+(G.S?G.S.names.join(''):'')+'-'+v.seat;
+  if(v.phase==='setup'&&v.seat===v.active&&v.roundCards){
+    if(ui.draftKey!==key||!ui.draft){
+      ui.draftKey=key;
+      ui.draft={step:'cards',cardAt:{},cardTray:v.roundCards.slice(),chipAt:{},chipTray:v.chips.map(c=>c.id),sel:null};
+    }
+  }else{ui.draft=null;ui.draftKey='';}
+}
+function dPlace(kind,i){
+  const d=ui.draft,m=kind==='card'?d.cardAt:d.chipAt,t=kind==='card'?d.cardTray:d.chipTray,s=d.sel;
+  if(!s||s.kind!==kind)return;
+  if(s.from===i){d.sel=null;return;}
+  const occ=m[i]||null;
+  if(s.from==='tray')t.splice(t.indexOf(s.id),1);else delete m[s.from];
+  m[i]=s.id;
+  if(occ){if(s.from==='tray')t.push(occ);else m[s.from]=occ;}
+  d.sel=null;
+}
+function setupSlot(i){
+  const d=ui.draft;if(!d)return;
+  const kind=d.step==='cards'?'card':'chip';
+  const m=kind==='card'?d.cardAt:d.chipAt;
+  if(d.sel&&d.sel.kind===kind){dPlace(kind,i);}
+  else if(m[i]){d.sel={kind,from:i,id:m[i]};}
+  render();
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function setupPanel(v){
+  const d=ui.draft;
+  const slots=[0,1,2,3,4].filter(i=>v.slotsUsed[i]);
+  if(d.step==='cards'){
+    return `<div class="msg"><span class="role">手番プレイヤー</span>カードを確認して、好きな位置に配置しましょう（カードを選んでから置き場所をタップ）</div>
+    <div class="tray" data-a="trayArea">${d.cardTray.map(id=>`<div class="tc${d.sel&&d.sel.id===id?' sel':''}" data-a="trayCard" data-id="${id}">${cardHTML(id)}</div>`).join('')||'<span class="mute">すべて配置済み</span>'}</div>
+    <div class="row" style="margin-top:8px"><button class="btn sub" data-a="rndCards">ランダム配置</button><button class="btn" style="margin-left:auto" data-a="toChips" ${d.cardTray.length?'disabled':''}>次へ：チップを置く</button></div>`;
+  }
+  return `<div class="msg"><span class="role">手番プレイヤー</span>全員の落札チップを、カード1枚につき1個まで置きます（チップを選んでから置き場所をタップ）</div>
+  <div class="tray" data-a="trayArea">${d.chipTray.map(id=>{const c=v.chips.find(x=>x.id===id);return chipHTML(c,'data-tray="1"',d.sel&&d.sel.id===id?'sel':'');}).join('')||'<span class="mute">すべて配置済み</span>'}</div>
+  <div class="mute" style="margin-top:6px">${v.chips.map(c=>`${esc(v.names[c.owner])}：${COLOR_JA[c.color]}${c.kind==='main'?'(メイン)':c.kind==='sub'?'(サブ)':''}`).join('／')}</div>
+  <div class="row" style="margin-top:8px"><button class="btn sub" data-a="backCards">戻る</button><button class="btn sub" data-a="rndChips">ランダム</button><button class="btn" style="margin-left:auto" data-a="confirmSetup" ${d.chipTray.length?'disabled':''}>配置を決定</button></div>`;
+}
+
+/* ===================== 移動フェーズ ===================== */
+function curStepMine(v){return v.phase==='move'&&v.step&&v.step.seat===v.seat;}
+function movePanel(v){
+  const st=v.step,me=v.seat,role=roleOf(v,me);
+  const rl=`<span class="role">${role}</span>`;
+  const info=(v.seat===v.active)?'（カードの中身が見えています）':'';
+  if(!curStepMine(v)){
+    const who=esc(v.names[st.seat]);
+    let t;
+    if(st.kind==='p2choice')t=`${who} が オープン/チャレンジ を選択中…`;
+    else if(st.kind==='p2move')t=`${who} がチップを移動中…（あと${st.left}回）`;
+    else if(st.kind==='next')t=`${who}（次手番）がチップを移動するか選択中…`;
+    else t=`${who} がコイン${st.cost}を払ってチップを移動するか選択中…`;
+    return `<div class="msg">${rl}${info}<br>⏳ ${t}</div>`;
+  }
+  if(st.kind==='p2choice'){
+    const maxB=Math.min(v.round,v.coins[me]);
+    const bets=[];for(let b=1;b<=maxB;b++)bets.push(`<button class="btn" data-a="challenge" data-n="${b}">${b}</button>`);
+    return `<div class="msg">${rl}最初に1つだけ選べます</div>
+    <div class="col" style="margin-top:8px">
+     <button class="btn ${ui.openMode?'':'sub'}" data-a="openMode">${ui.openMode?'👆 開けるカードをタップ（もう一度押すと取消）':'🔍 オープン：伏せられたカードを1枚表にする'}</button>
+     <div class="box" style="margin:0"><div class="mute" style="margin-bottom:6px">⚔️ チャレンジ：最大${v.round}コインをベット（この手番の得点が相手より多ければベット額を獲得、少なければ失う）</div><div class="chipsel">${bets.join('')||'<span class="mute">コイン不足</span>'}</div></div>
+     <button class="btn sub" data-a="skipChoice">どちらもしない</button></div>`;
+  }
+  const mv=ui.mv;const selChip=mv.chip?v.chips.find(c=>c.id===mv.chip):null;
+  let head='';
+  if(st.kind==='next')head='チップを1枚、別のカードへ移動できます（無料）';
+  else if(st.kind==='other')head=`コイン<b>${st.cost}</b>を払えばチップを1枚移動できます（所持${v.coins[me]}）`;
+  else head=`チップを移動できます（あと<b>${st.left}</b>回）。入れ替えも可能`;
+  let sel='チップをタップ→移動先のカード（または入れ替えたいチップ）をタップ';
+  if(selChip)sel=`選択中：${COLOR_JA[selChip.color]}チップ ` + (mv.to!=null?'→ 移動先決定':'→ 移動先をタップ');
+  const canGo=mv.chip&&mv.to!=null;
+  const costTxt=st.kind==='other'?`（−${st.cost}）`:'';
+  return `<div class="msg">${rl}${info}<br>${head}</div><div class="mute" style="margin:6px 0">${sel}</div>
+  <div class="row"><button class="btn sub" data-a="passMove">${st.kind==='p2move'?'移動を終える':'移動しない'}</button><button class="btn" style="margin-left:auto" data-a="doMove" ${canGo?'':'disabled'}>移動する${costTxt}</button></div>`;
+}
+function moveSlot(i){
+  const v=ui.view;if(!curStepMine(v))return;
+  const st=v.step;
+  if(st.kind==='p2choice'){
+    if(ui.openMode&&v.slotsUsed[i]&&!v.revealed.includes(i)){ui.openMode=false;act({type:'open',slot:i});}
+    return;
+  }
+  if(ui.mv.chip&&v.chipSlot[ui.mv.chip]!==i){ui.mv.to=i;render();}
+}
+function moveChip(id){
+  const v=ui.view;if(!curStepMine(v)||v.step.kind==='p2choice')return;
+  const mv=ui.mv;
+  if(mv.chip&&mv.chip!==id){mv.to=v.chipSlot[id];}
+  else{ui.mv={chip:mv.chip===id?null:id,to:null};}
+  render();
+}
+
+/* ===================== 画面 ===================== */
+function titleHTML(){
+  const room=new URLSearchParams(location.search).get('room')||'';
+  return `<div class="title"><div class="logo">インチキ<br>オークション</div><div class="mute">悪徳美術商たちの騙し合い・2〜4人</div></div>
+  <div class="box col">
+    <label class="mute">あなたの名前</label>
+    <input id="nameIn" maxlength="10" placeholder="名前" value="${esc(ui.nameVal!=null?ui.nameVal:(localStorage.getItem('ia_name')||''))}">
+    ${ui.err?`<div style="color:#ff9a9a">${esc(ui.err)}</div>`:''}
+    <button class="btn big" data-a="hostCreate" ${ui.busy?'disabled':''}>🎩 部屋を作る（ホスト）</button>
+    <div class="row"><input id="codeIn" style="flex:1" maxlength="5" placeholder="部屋コード" value="${esc(ui.codeVal!=null?ui.codeVal:room)}" autocapitalize="characters"><button class="btn" data-a="guestJoin" ${ui.busy?'disabled':''}>参加</button></div>
+    ${ui.busy?'<div class="mute">接続中…</div>':''}
+    ${imgStatusHTML()}
+  </div>
+  <div class="box col"><div class="row"><button class="btn sub" data-a="showRules">📖 ルール</button><span style="margin-left:auto" class="mute">1台で全員分を操作（テスト）</span><select id="testN" style="background:#150d07;color:#fff;border-radius:8px;padding:8px"><option>2</option><option selected>3</option><option>4</option></select><button class="btn sub" data-a="testStart">開始</button></div></div>`;
+}
+function lobbyHTML(){
+  const L=ui.lobby||{players:[],code:G.code};
+  const isHost=G.role==='host';
+  const link=location.origin+location.pathname+'?room='+(L.code||G.code);
+  return `<div class="title"><h2>待合室</h2></div>
+  <div class="box"><div class="mute" style="text-align:center">部屋コード</div><div class="code">${esc(L.code||G.code)}</div>
+  ${isHost?`<div class="row" style="justify-content:center;margin-top:8px"><button class="btn sub" data-a="copyLink">🔗 招待リンクをコピー</button></div><div class="mute" style="text-align:center;margin-top:6px;word-break:break-all">${esc(link)}</div>`:''}</div>
+  <div class="box"><b>参加者（${L.players.length}/4）</b>${L.players.map((n,i)=>`<div style="padding:6px 0;border-bottom:1px solid #fff1">${i===0?'🎩 ':'👤 '}${esc(n)}${i===0?' <span class="mute">(ホスト)</span>':''}</div>`).join('')}
+  <div class="mute" style="margin-top:8px">${L.players.length===2?'2人プレイ：メイン/サブの2チップ・初期50コイン':L.players.length>=3?'3-4人プレイ：1チップ・初期10コイン':'あと1人以上で開始できます'}</div></div>
+  ${isHost?`<button class="btn big" data-a="hostStart" ${L.players.length<2?'disabled':''}>ゲーム開始</button>`:'<div class="mute" style="text-align:center">ホストが開始するのを待っています…</div>'}
+  <div style="margin-top:10px"><button class="btn sub" data-a="reload">退出</button></div>`;
+}
+function gameHTML(){
+  const v=ui.view;if(!v)return'';
+  ensureDraft(v);
+  const testBar=G.role==='test'?`<div class="box"><div class="mute" style="margin-bottom:6px">テストモード：操作するプレイヤーを切り替え</div><div class="seatsw">${v.names.map((n,i)=>`<button class="btn ${i===ui.viewSeat?'':'sub'}" data-a="viewSeat" data-i="${i}">${esc(n)}${i===v.active?'🎩':''}</button>`).join('')}</div></div>`:'';
+  let get,panel;
+  const d=ui.draft;
+  if(v.phase==='setup'){
+    if(d){
+      get=i=>{
+        const cid=d.cardAt[i];
+        if(d.step==='cards'){return{card:cid,cls:(d.sel&&d.sel.from===i?'sel':'')};}
+        const chipId=d.chipAt[i];const chips=chipId?[v.chips.find(c=>c.id===chipId)]:[];
+        return{card:cid,chips,chipSel:d.sel&&d.sel.id};
+      };
+      panel=setupPanel(v);
+    }else{
+      get=i=>({card:undefined});
+      panel=`<div class="msg"><span class="role">${roleOf(v,v.seat)}</span><br>⏳ ${esc(v.names[v.active])} がカードを伏せて配置し、落札チップを置いています…</div>`;
+    }
+    if(!d)get=i=>({card:'?',cls:''});
+  }else{
+    const mine=curStepMine(v);
+    const canPickOpen=mine&&v.step.kind==='p2choice'&&ui.openMode;
+    const lm=v.lastMove;
+    get=i=>{
+      const cls=[];
+      if(v.revealed.includes(i)&&v.phase==='move')cls.push('rev');
+      if(lm&&(lm.from===i||lm.to===i)&&v.phase==='move')cls.push('lm');
+      if(canPickOpen&&!v.revealed.includes(i))cls.push('pick');
+      if(mine&&ui.mv.to===i)cls.push('tgt');
+      return{card:v.cards[i],chips:chipsAt(v,i),cls:cls.join(' '),chipSel:ui.mv.chip};
+    };
+    if(v.phase==='move')panel=movePanel(v);
+    else if(v.phase==='scored')panel=`<div class="msg">📣 精算結果を確認してください（確認 ${v.acks.length}/${v.n}）</div>`;
+    else panel=`<div class="msg">🏁 ゲーム終了</div>`;
+  }
+  const betTxt=v.bet?`<div class="mute" style="margin-top:6px">⚔️ チャレンジ中：${esc(v.names[v.bet.seat])}が${v.bet.amount}コインをベット</div>`:'';
+  return `<div class="hd"><div class="track">R ${trackHTML(v)}</div><div class="mute">手番 ${v.turn+1}/${v.tpr}　<button class="btn sub" style="padding:4px 10px" data-a="showRules">📖</button></div></div>
+  ${testBar}${playersHTML(v)}${boardHTML(v,get)}
+  <div class="box panel">${panel}${betTxt}</div>
+  <div class="box log">${v.log.map(l=>`<div>${esc(l)}</div>`).join('')}</div>
+  ${modalHTML(v)}`;
+}
+function modalHTML(v){
+  if(ui.modal==='rules')return rulesModal();
+  if(v.phase==='scored'&&v.result){
+    const R=v.result,iAck=v.acks.includes(v.seat);
+    const rows=R.rows.map(w=>`<div style="margin-top:8px"><b>${esc(v.names[w.seat])}</b>
+      ${w.items.map(it=>`<div class="res"><div class="chip" style="--c:${COLOR_HEX[it.color]};cursor:default">🔨<i class="k">${it.kind==='main'?'★':it.kind==='sub'?'副':''}</i></div><div class="mc">${cardHTML(it.card,'mini')}</div>
+      <div>${CARD_DEFS[it.card].name}<div class="mute">${it.v>0?'+':''}${it.v} × R${R.round}${it.ignored?'（サブはプラス切捨て）':''}</div></div><div class="tt ${it.pts>0?'pos-t':it.pts<0?'neg-t':''}">${it.pts>0?'+':''}${it.pts}</div></div>`).join('')}
+      <div class="res"><b>合計</b><span class="tt ${w.total>0?'pos-t':w.total<0?'neg-t':''}">${w.total>0?'+':''}${w.total}</span></div></div>`).join('');
+    let bet='';
+    if(R.bet){const b=R.bet;bet=`<div class="box" style="margin:10px 0 0">⚔️ チャレンジ（${b.amount}コイン）：${b.winner===null?'引き分け（移動なし）':`${esc(v.names[b.winner])}が勝利！ ${esc(v.names[(b.winner+1)%2])}から${b.amount}コインを獲得`}</div>`;}
+    const coins=`<div class="box" style="margin:10px 0 0">所持コイン：${v.names.map((n,i)=>`${esc(n)} <b>${v.coins[i]}</b>`).join('　')}</div>`;
+    return `<div class="modal"><div class="sheet"><h3>📣 ラウンド${R.round} 精算</h3>${rows}${bet}${coins}${v.endAfter?'<div style="color:#ff9a9a;margin-top:8px">⚠️ コインがマイナスになったプレイヤーがいるため、ここでゲーム終了です</div>':''}
+    <div style="margin-top:12px">${iAck&&G.role!=='test'?`<div class="mute" style="text-align:center">他のプレイヤーの確認待ち（${v.acks.length}/${v.n}）</div>`:`<button class="btn big" data-a="ack">${v.endAfter?'結果を見る':'次へ'}</button>`}</div></div></div>`;
+  }
+  if(v.phase==='over'&&v.ranking){
+    const top=v.coins[v.ranking[0].seat];
+    return `<div class="modal center"><div class="sheet"><h2 style="text-align:center">🏆 ゲーム終了</h2>
+    ${v.ranking.map(r=>`<div class="rank"><b>${r.rank===1?'👑':r.rank+'位'}</b><span>${esc(v.names[r.seat])}${r.seat===v.seat?' (あなた)':''}</span><span style="margin-left:auto;font-weight:900;color:var(--gold)">🪙 ${v.coins[r.seat]}</span></div>`).join('')}
+    <div style="margin-top:14px" class="col">${G.role==='guest'?'<div class="mute" style="text-align:center">ホストの操作待ち…</div>':`<button class="btn big" data-a="restart">もう一度遊ぶ</button>`}<button class="btn sub" data-a="reload">タイトルへ</button></div></div></div>`;
+  }
+  return '';
+}
+function rulesModal(){
+  return `<div class="modal"><div class="sheet rules"><h3>📖 ルール</h3>
+  <p>あなたは悪徳美術商。インチキなオークションで、価値あるカードに自分の落札チップを乗せて稼ぎ、ガラクタは他人に押し付けましょう。最終的に<b>コインが最も多い人</b>の勝ち。</p>
+  <p><b>カード</b>：幻の名画×3／大理石の彫像×2／瑪瑙のカメオ×1／贋作の茶器−1／盗品の仏像−2。第1,2,4ラウンドは仏像を除く4枚、第3,5ラウンドは5枚。</p>
+  <h3>3-4人プレイ（各自1チップ・初期10コイン）</h3>
+  <ol><li><b>手番プレイヤー</b>：カードを確認して伏せて配置し、<b>全員分</b>の落札チップをカード1枚につき1個まで置く。</li>
+  <li><b>次手番プレイヤー</b>：チップを1枚、別のカードへ移動できる（移動先にチップがあれば入れ替え）。無料。</li>
+  <li><b>その他プレイヤー</b>：手番順に、現在のラウンド数ぶんのコインを払えば同様の移動ができる。</li>
+  <li>カードを表にして精算：自分のチップが乗ったカードの数字×ラウンド数ぶんコインが増減。</li>
+  <li>手番が1巡したらラウンド終了。第5ラウンド終了、または誰かのコインがマイナスになったらゲーム終了。</li></ol>
+  <h3>2人プレイ（各自メイン/サブ2チップ・初期50コイン）</h3>
+  <ol><li><b>手番プレイヤー</b>：カードを伏せて配置し、4個すべてのチップを置く。</li>
+  <li><b>相手プレイヤー</b>：まず「オープン（伏せカード1枚を表にする）」か「チャレンジ（ラウンド数を上限にベット）」のどちらか（または何もしない）。その後、チップを<b>最大2回</b>まで移動できる。</li>
+  <li>精算：サブチップは<b>マイナス点だけ</b>が有効（プラスは0）。チャレンジ中は、この手番でより多くコインを増やした側がベット額を相手から受け取る。</li>
+  <li>手番が2巡したらラウンド終了。</li></ol>
+  <div style="margin-top:12px"><button class="btn big" data-a="closeModal">閉じる</button></div></div></div>`;
+}
+function lostHTML(){
+  return `<div class="title"><h2>切断されました</h2></div><div class="box col"><div>${esc(ui.err)}</div>
+  <button class="btn big" data-a="rejoin">再接続する</button><button class="btn sub" data-a="reload">タイトルへ</button></div>`;
+}
+function render(){
+  const app=$('#app');
+  const y=window.scrollY;
+  const ni=$('#nameIn'),ci=$('#codeIn');if(ni)ui.nameVal=ni.value;if(ci)ui.codeVal=ci.value;
+  let h='';
+  if(ui.screen==='title')h=titleHTML()+(ui.modal==='rules'?rulesModal():'');
+  else if(ui.screen==='lobby')h=lobbyHTML();
+  else if(ui.screen==='game')h=gameHTML();
+  else if(ui.screen==='lost')h=lostHTML();
+  app.innerHTML=h;
+  window.scrollTo(0,y);
+}
+
+/* ===================== イベント ===================== */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const a=el.dataset.a,v=ui.view,d=ui.draft;
+  switch(a){
+  case 'hostCreate':hostCreate();break;
+  case 'guestJoin':guestJoin($('#codeIn').value);break;
+  case 'testStart':testStart();break;
+  case 'hostStart':hostStart();break;
+  case 'copyLink':{const link=location.origin+location.pathname+'?room='+G.code;(navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>toast('招待リンクをコピーしました')).catch(()=>toast(link));break;}
+  case 'reload':location.href=location.pathname;break;
+  case 'rejoin':guestJoin(G.code);break;
+  case 'showRules':ui.modal='rules';render();break;
+  case 'closeModal':ui.modal=null;render();break;
+  case 'viewSeat':ui.viewSeat=parseInt(el.dataset.i);ui.mv={chip:null,to:null};ui.openMode=false;ui.draft=null;ui.draftKey='';broadcast();break;
+  case 'ack':act({type:'ack'});break;
+  case 'restart':act({type:'restart'});break;
+  case 'trayCard':if(d){d.sel=(d.sel&&d.sel.id===el.dataset.id)?null:{kind:'card',from:'tray',id:el.dataset.id};render();}break;
+  case 'trayArea':{
+    if(d&&d.sel&&d.sel.from!=='tray'){
+      const m=d.sel.kind==='card'?d.cardAt:d.chipAt,t=d.sel.kind==='card'?d.cardTray:d.chipTray;
+      delete m[d.sel.from];t.push(d.sel.id);d.sel=null;render();
+    }break;}
+  case 'slot':{
+    const i=parseInt(el.dataset.i);
+    if(v.phase==='setup')setupSlot(i);else if(v.phase==='move')moveSlot(i);break;}
+  case 'chip':{
+    const id=el.dataset.id;
+    if(v.phase==='setup'&&d&&d.step==='chips'){
+      if(el.dataset.tray){d.sel=(d.sel&&d.sel.id===id)?null:{kind:'chip',from:'tray',id};render();}
+      else{const slot=parseInt(Object.keys(d.chipAt).find(k=>d.chipAt[k]===id));setupSlot(slot);}
+    }else if(v.phase==='move')moveChip(id);
+    break;}
+  case 'rndCards':{
+    const slots=[0,1,2,3,4].filter(i=>v.slotsUsed[i]);const ids=shuffle(v.roundCards);
+    d.cardAt={};d.cardTray=[];slots.forEach((s,k)=>d.cardAt[s]=ids[k]);d.sel=null;render();break;}
+  case 'toChips':d.step='chips';d.sel=null;render();break;
+  case 'backCards':d.step='cards';d.chipAt={};d.chipTray=v.chips.map(c=>c.id);d.sel=null;render();break;
+  case 'rndChips':{
+    const slots=shuffle([0,1,2,3,4].filter(i=>v.slotsUsed[i]));
+    d.chipAt={};d.chipTray=[];v.chips.forEach((c,k)=>d.chipAt[slots[k]]=c.id);d.sel=null;render();break;}
+  case 'confirmSetup':{
+    const cards=[0,1,2,3,4].map(i=>d.cardAt[i]||null);
+    const chips={};Object.keys(d.chipAt).forEach(s=>chips[d.chipAt[s]]=parseInt(s));
+    act({type:'setup',cards,chips});break;}
+  case 'openMode':ui.openMode=!ui.openMode;render();break;
+  case 'challenge':act({type:'challenge',amount:parseInt(el.dataset.n)});break;
+  case 'skipChoice':act({type:'skip'});break;
+  case 'passMove':ui.mv={chip:null,to:null};act({type:'pass'});break;
+  case 'doMove':{const m=ui.mv;ui.mv={chip:null,to:null};act({type:'move',chip:m.chip,to:m.to});break;}
+  }
+});
+/* 招待リンクからの自動入力 */
+(function(){
+  const room=new URLSearchParams(location.search).get('room');
+  if(room)ui.err='';
+})();
+render();
+preloadImages();
+</script>
+</body>
+</html>
